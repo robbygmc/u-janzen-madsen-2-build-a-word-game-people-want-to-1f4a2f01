@@ -29,6 +29,9 @@ export function createGame() {
     level: 1,
     wordsPlayed: 0,
     longestWord: SEED_WORD,
+    echoesCollected: 0,
+    echoPointsTotal: 0,
+    threadHits: 0,
     threadLetter: pickThreadLetter(SEED_WORD),
     secondsLeft: secondsForLevel(1),
     feedback: null,
@@ -65,6 +68,42 @@ export function scoreWord(game, word) {
   return { base, echo, thread, multiplier, total: (base + echo + thread) * multiplier };
 }
 
+// Fairer membership: common inflections of listed words count too, so a
+// player is not punished for typing APPLES when APPLE is in the list.
+function inWordList(word) {
+  if (WORD_SET.has(word)) return true;
+  if (word.endsWith('ies') && WORD_SET.has(word.slice(0, -3) + 'y')) return true;
+  if (word.endsWith('es') && WORD_SET.has(word.slice(0, -2))) return true;
+  if (word.endsWith('s') && WORD_SET.has(word.slice(0, -1))) return true;
+  if (word.endsWith('ed') && WORD_SET.has(word.slice(0, -2))) return true;
+  if (word.endsWith('ed') && WORD_SET.has(word.slice(0, -1))) return true;
+  if (word.endsWith('ing') && WORD_SET.has(word.slice(0, -3))) return true;
+  if (word.endsWith('ing') && WORD_SET.has(word.slice(0, -3) + 'e')) return true;
+  return false;
+}
+
+// One-edit-away suggestion so a near miss teaches instead of just failing.
+function nearMiss(word, need) {
+  const options = BY_LETTER.get(need) ?? [];
+  for (const candidate of options) {
+    if (Math.abs(candidate.length - word.length) > 1) continue;
+    // Levenshtein distance capped at 2: substitution, insertion, deletion.
+    const rows = candidate.length + 1;
+    const cols = word.length + 1;
+    let prev = Array.from({ length: cols }, (_, j) => j);
+    for (let i = 1; i < rows; i += 1) {
+      const cur = [i];
+      for (let j = 1; j < cols; j += 1) {
+        const cost = candidate[i - 1] === word[j - 1] ? 0 : 1;
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+      }
+      prev = cur;
+    }
+    if (prev[word.length] <= 1) return candidate;
+  }
+  return null;
+}
+
 // Returns { ok: true, ... } or { ok: false, reason } with a player-readable reason.
 export function validateWord(game, rawWord) {
   const word = rawWord.trim().toLowerCase();
@@ -76,8 +115,19 @@ export function validateWord(game, rawWord) {
   if (word.length > MAX_WORD_LENGTH) return { ok: false, reason: `Too long: ${MAX_WORD_LENGTH} letters at most.` };
   if (word[0] !== need) return { ok: false, reason: `Must start with ${need.toUpperCase()} — the last letter of ${game.chain[game.chain.length - 1].toUpperCase()}.` };
   if (game.used.has(word)) return { ok: false, reason: `${word.toUpperCase()} is already in the chain.` };
-  if (!WORD_SET.has(word)) return { ok: false, reason: `${word.toUpperCase()} is not in the word list.` };
+  if (!inWordList(word)) {
+    const suggestion = nearMiss(word, need);
+    const hint = suggestion ? ` Did you mean ${suggestion.toUpperCase()}?` : '';
+    return { ok: false, reason: `${word.toUpperCase()} is not in the word list.${hint}` };
+  }
   return { ok: true, word };
+}
+
+// Live preview of what the typed word would score right now (0 if invalid).
+export function previewScore(game, rawWord) {
+  const word = rawWord.trim().toLowerCase();
+  if (word.length === 0 || word[0] !== requiredLetter(game)) return null;
+  return scoreWord(game, word);
 }
 
 export function playWord(game, rawWord) {
@@ -87,12 +137,16 @@ export function playWord(game, rawWord) {
     return verdict;
   }
   const word = verdict.word;
+  const previous = game.chain[game.chain.length - 1];
   const scored = scoreWord(game, word);
   game.chain.push(word);
   game.used.add(word);
   game.wordsPlayed += 1;
   game.streak += 1;
   game.bestStreak = Math.max(game.bestStreak, game.streak);
+  game.echoesCollected += echoLetters(word, previous).length;
+  game.echoPointsTotal += scored.echo * scored.multiplier;
+  if (scored.thread > 0) game.threadHits += 1;
   if (word.length > game.longestWord.length) game.longestWord = word;
   game.score += scored.total;
   const levelBefore = game.level;

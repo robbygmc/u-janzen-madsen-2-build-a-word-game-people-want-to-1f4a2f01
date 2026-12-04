@@ -1,6 +1,6 @@
 // Echo Chain rendering: title with how-to-play, the play screen, and the end screen.
-import { ECHO_POINTS, THREAD_BONUS, minLengthForLevel, multiplierForStreak, secondsForLevel } from './config.js';
-import { echoLetters, requiredLetter } from './chain.js';
+import { ECHO_POINTS, THREAD_BONUS, WORDS_PER_LEVEL, minLengthForLevel, multiplierForStreak, secondsForLevel } from './config.js';
+import { echoLetters, previewScore, requiredLetter } from './chain.js';
 
 const KEY_ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 
@@ -10,15 +10,30 @@ function hearts(lives) {
 
 function chainRibbon(game) {
   const tail = game.chain.slice(-7);
+  const offset = game.chain.length - tail.length;
   const cells = tail.map((word, index) => {
     const isTail = index === tail.length - 1;
+    const previous = offset + index > 0 ? game.chain[offset + index - 1] : '';
+    const echoes = new Set(previous ? echoLetters(word, previous) : []);
     const letters = [...word].map((letter, i) => {
       const link = isTail && i === word.length - 1;
-      return `<span class="letter${link ? ' link' : ''}">${letter.toUpperCase()}</span>`;
+      const echo = echoes.has(letter);
+      return `<span class="letter${link ? ' link' : ''}${echo ? ' echo' : ''}">${letter.toUpperCase()}</span>`;
     }).join('');
-    return `<div class="domino${isTail ? ' tail' : ''}">${letters}</div>`;
+    return `<div class="domino${isTail ? ' tail pop' : ''}">${letters}</div>`;
   }).join('<div class="joiner">→</div>');
-  return `<div class="chain" aria-label="Word chain">${cells}</div>`;
+  const more = offset > 0 ? `<div class="chain-count">+${offset} woven</div>` : '';
+  return `<div class="chain" aria-label="Word chain">${more}${cells}</div>`;
+}
+
+// Sparkle burst + floating points shown the moment a word lands.
+function burstLayer(ui) {
+  if (!ui.burst) return '';
+  const sparks = Array.from({ length: 14 }, (_, i) => {
+    const angle = (i / 14) * 360;
+    return `<span class="spark" style="--a:${angle}deg"></span>`;
+  }).join('');
+  return `<div class="burst" aria-hidden="true">${sparks}<span class="burst-points">+${ui.burst.points}</span></div>`;
 }
 
 function typedTiles(typed, need) {
@@ -58,14 +73,17 @@ function howToPanel() {
 }
 
 function header(game) {
+  const intoLevel = game.wordsPlayed % WORDS_PER_LEVEL;
+  const progress = Math.round((intoLevel / WORDS_PER_LEVEL) * 100);
   return `
   <header class="topbar">
     <div class="brand">ECHO<span>CHAIN</span></div>
     <div class="stats">
       <div class="stat"><label>Score</label><strong>${game.score}</strong></div>
       <div class="stat"><label>Lives</label><strong class="hearts">${hearts(game.lives)}</strong></div>
-      <div class="stat"><label>Level</label><strong>${game.level}</strong></div>
+      <div class="stat level-stat"><label>Level ${game.level}</label><div class="level-track"><div class="level-fill" style="width:${progress}%"></div></div><small>${intoLevel}/${WORDS_PER_LEVEL} words</small></div>
       <div class="stat"><label>Streak</label><strong>${game.streak} ×${multiplierForStreak(game.streak + 1)}</strong></div>
+      <div class="stat"><label>Chain</label><strong>${game.chain.length}</strong></div>
     </div>
   </header>`;
 }
@@ -103,11 +121,16 @@ export function renderPlay(root, game, ui) {
   const feedback = game.feedback
     ? `<div class="feedback ${game.feedback.kind}" role="status">${game.feedback.text}</div>`
     : '<div class="feedback idle">Your move — weave the next word.</div>';
+  const preview = previewScore(game, ui.typed);
+  const previewChip = preview && ui.typed.length >= minLengthForLevel(game.level)
+    ? `<div class="preview-chip">Worth <strong>+${preview.total}</strong>${preview.echo > 0 ? ` · echo +${preview.echo}` : ''}${preview.thread > 0 ? ` · thread +${preview.thread}` : ''}${preview.multiplier > 1 ? ` · ×${preview.multiplier}` : ''}</div>`
+    : '';
   root.innerHTML = `
     <div class="screen play-screen">
       ${header(game)}
       <div class="layout">
         <section class="board">
+          ${burstLayer(ui)}
           ${chainRibbon(game)}
           <div class="prompt">
             Next word starts with <span class="need-letter">${need.toUpperCase()}</span>
@@ -116,6 +139,7 @@ export function renderPlay(root, game, ui) {
           </div>
           <div class="timer" aria-label="Time left"><div class="timer-fill${seconds <= 5 ? ' low' : ''}" style="width:${timerPct}%"></div><span>${seconds}s</span></div>
           <div class="entry${ui.shake ? ' shake' : ''}">${typedTiles(ui.typed, need)}</div>
+          ${previewChip}
           ${echoes.length > 0 ? `<div class="echo-note">Echo letters: ${echoes.map((l) => l.toUpperCase()).join(' ')} (+${echoes.length * ECHO_POINTS})</div>` : '<div class="echo-note dim">Echo letters from ' + previous.toUpperCase() + ' score +' + ECHO_POINTS + ' each</div>'}
           ${feedback}
           <div class="actions">
@@ -147,8 +171,12 @@ export function renderEnd(root, game) {
         <p class="dim">final score</p>
         <div class="endstats">
           <div><label>Words woven</label><strong>${game.wordsPlayed}</strong></div>
+          <div><label>Chain length</label><strong>${game.chain.length}</strong></div>
           <div><label>Best streak</label><strong>${game.bestStreak}</strong></div>
           <div><label>Longest word</label><strong>${game.longestWord.toUpperCase()}</strong></div>
+          <div><label>Echoes caught</label><strong>${game.echoesCollected}</strong></div>
+          <div><label>Echo points</label><strong>${game.echoPointsTotal}</strong></div>
+          <div><label>Thread hits</label><strong>${game.threadHits}</strong></div>
           <div><label>Level reached</label><strong>${game.level}</strong></div>
         </div>
         <p class="chainline">${game.chain.map((w) => w.toUpperCase()).join(' → ')}</p>

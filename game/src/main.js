@@ -7,7 +7,7 @@ import { soundAccept, soundGameOver, soundLevelUp, soundReject } from './audio.j
 
 const root = document.getElementById('app');
 const status = document.getElementById('status');
-const ui = { screen: 'title', typed: '', shake: false };
+const ui = { screen: 'title', typed: '', shake: false, burst: null };
 let game = createGame();
 let timerId = null;
 
@@ -52,6 +52,11 @@ function submitWord() {
   if (result.ok) {
     ui.typed = '';
     ui.shake = false;
+    ui.burst = { points: result.scored.total };
+    setTimeout(() => {
+      ui.burst = null;
+      draw();
+    }, 900);
     if (result.leveledUp) soundLevelUp();
     else soundAccept();
   } else {
@@ -85,6 +90,7 @@ if (shot) {
   game = staged.game;
   ui.screen = staged.screen;
   ui.typed = staged.typed;
+  ui.burst = staged.burst ?? null;
   draw();
 } else {
   draw();

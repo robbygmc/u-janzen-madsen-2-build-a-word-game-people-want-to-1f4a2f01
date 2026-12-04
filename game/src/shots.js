@@ -16,13 +16,13 @@ export function stageShot(name) {
     playChain(game, ['river', 'rocket', 'tiger', 'ridge', 'echo', 'orbit']);
     game.threadLetter = 'a';
     game.secondsLeft = 17;
-    return { screen: 'play', game, typed: 't' };
+    return { screen: 'play', game, typed: 'tulip', burst: { points: 95 } };
   }
   if (name === 'streak') {
     playChain(game, ['river', 'rocket', 'tiger', 'ridge', 'echo', 'orbit', 'tulip', 'pearl', 'lemon']);
     game.threadLetter = 's';
     game.secondsLeft = 9;
-    return { screen: 'play', game, typed: 'n' };
+    return { screen: 'play', game, typed: 'night', burst: { points: 210 } };
   }
   // end: a finished run with a broken chain.
   playChain(game, ['river', 'rocket', 'tiger', 'ridge', 'echo', 'orbit', 'tulip', 'pearl']);
