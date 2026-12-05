@@ -228,3 +228,49 @@ kbd { background: #120b24; border: 1px solid var(--line); border-radius: 5px; pa
   .brand.big { font-size: 44px; }
   .endstats { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* Duel additions: score race, owner tags, thinking state. */
+.duel-top { align-items: stretch; }
+.duel-tag {
+  display: inline-block; margin-left: 10px; padding: 2px 10px; vertical-align: middle;
+  background: var(--rose); color: #241845; border-radius: 999px;
+  font-size: 15px; font-weight: 900; letter-spacing: 2px;
+}
+.races { flex: 1; display: grid; gap: 6px; max-width: 560px; }
+.race-head { display: flex; justify-content: space-between; font-size: 14px; font-weight: 900; letter-spacing: 2px; }
+.race-head strong { font-size: 20px; }
+.race.you .race-head { color: var(--amber); }
+.race.echo .race-head { color: var(--rose); }
+.race-track { height: 12px; background: #120b24; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.race-fill { height: 100%; transition: width 0.35s ease; }
+.race.you .race-fill { background: linear-gradient(90deg, #ffb340, #ffd27a); }
+.race.echo .race-fill { background: linear-gradient(90deg, #ff6b8a, #ff9db2); }
+.race-goal { font-size: 13px; color: var(--dim); letter-spacing: 1px; }
+
+.domino { position: relative; }
+.domino.you { border-color: rgba(255, 179, 64, 0.55); }
+.domino.echo { border-color: rgba(255, 107, 138, 0.55); background: #3a1f3f; }
+.owner-tag {
+  position: absolute; top: -11px; right: 6px; padding: 1px 7px; border-radius: 999px;
+  font-size: 10px; font-weight: 900; letter-spacing: 1px; color: #241845;
+}
+.owner-tag.you { background: var(--amber); }
+.owner-tag.echo { background: var(--rose); }
+.demo-chain .domino { padding-top: 16px; }
+
+.prompt.thinking { color: var(--rose); font-weight: 800; }
+.prompt.thinking .dots { animation: blink 1s steps(1) infinite; }
+.keyboard.locked { opacity: 0.45; }
+button:disabled { opacity: 0.5; cursor: default; }
+.feedback.echo { color: var(--rose); }
+.trap-note { color: var(--amber) !important; }
+
+.matchlog { margin: 0 0 10px; padding-left: 18px; font-size: 15px; line-height: 1.55; }
+.log-who { font-weight: 900; letter-spacing: 1px; font-size: 12px; padding: 1px 7px; border-radius: 999px; color: #241845; }
+.log-who.you { background: var(--amber); }
+.log-who.echo { background: var(--rose); }
+
+.duel-banner {
+  display: inline-block; margin-top: 6px; padding: 4px 22px; border-radius: 999px;
+  background: var(--rose); color: #241845; font-size: 24px; font-weight: 900; letter-spacing: 6px;
+}
